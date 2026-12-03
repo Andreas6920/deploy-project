@@ -1,16 +1,29 @@
+# Allow this process to execute downloaded PowerShell scripts
+Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process -Force
+
 # System preparation
 
-    # Ensure admin rights
-        If (-NOT ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){
-    
-    # Relaunch as an elevated process
-        $Script = $MyInvocation.MyCommand.Path
-        Start-Process powershell.exe -Verb RunAs -ArgumentList "-ExecutionPolicy RemoteSigned", "-File `"$Script`""}
+# Ensure admin rights
+$IsAdmin = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
-    # Bypass ExecutionPolicy
-        Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process -Force
-    
-    # Timestamps for actions
+if (-not $IsAdmin) {
+    $ScriptUrl = 'https://raw.githubusercontent.com/Andreas6920/deploy-project/refs/heads/main/deployment-project.ps1'
+    $ScriptName = Split-Path -Leaf ([Uri]$ScriptUrl).AbsolutePath
+    $ScriptFile = Join-Path $env:TEMP $ScriptName
+
+    Invoke-RestMethod -Uri $ScriptUrl -OutFile $ScriptFile -UseBasicParsing
+
+    $Arguments = @(
+        '-NoProfile'
+        '-ExecutionPolicy', 'Bypass'
+        '-File', "`"$ScriptFile`""
+    )
+
+    Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $Arguments
+    exit
+}
+
+# Timestamps for actions
         Function Get-LogDate {return (Get-Date -f "[yyyy/MM/dd HH:mm:ss]")}
 # Introduction
         Write-Host "$(Get-LogDate)`tConfiguration Starts" -f Green
